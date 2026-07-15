@@ -60,10 +60,6 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Install Playwright browsers
-        # --with-deps also installs OS-level libraries the browsers
-        # need to run on a bare Linux machine — without this, the
-        # same "executable doesn't exist" error we hit locally happens
-        # here too, plus missing system libraries pip alone can't fix.
         run: playwright install --with-deps chromium
 
       - name: Run UI tests
@@ -86,3 +82,38 @@ jobs:
         with:
           name: html-report
           path: reports/report.html
+
+  # ---------------------------------------------------------------
+  # JOB 3: Build the actual browsable Allure report.
+  # Runs after both test jobs finish (needs:), regardless of whether
+  # they passed or failed (if: always()) — you want a report from a
+  # failing run just as much as a passing one, maybe more.
+  # ---------------------------------------------------------------
+  publish-report:
+    needs: [api-tests, ui-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download API results
+        uses: actions/download-artifact@v4
+        with:
+          name: allure-results-api
+          path: allure-results
+
+      - name: Download UI results
+        uses: actions/download-artifact@v4
+        with:
+          name: allure-results-ui
+          path: allure-results
+
+      - name: Install Allure CLI
+        run: npm install -g allure-commandline --save-dev
+
+      - name: Generate Allure HTML report
+        run: allure generate allure-results -o allure-report --clean
+
+      - name: Upload the real Allure report
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report
+          path: allure-report
