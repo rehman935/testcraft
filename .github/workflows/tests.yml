@@ -1,0 +1,88 @@
+name: TestCraft Suite
+
+# When this workflow runs:
+# - every push to main
+# - every pull request targeting main
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ---------------------------------------------------------------
+  # JOB 1: API tests — fast, no browser needed at all.
+  # ---------------------------------------------------------------
+  api-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run API tests
+        env:
+          API_BASE_URL: https://automationexercise.com/api
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: pytest tests/test_api.py -v
+
+      - name: Upload Allure results (API)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results-api
+          path: reports/allure-results
+
+  # ---------------------------------------------------------------
+  # JOB 2: UI tests — slower (real browser), run in parallel with
+  # api-tests above since GitHub Actions runs jobs concurrently by
+  # default. Also parallelized internally via pytest-xdist.
+  # ---------------------------------------------------------------
+  ui-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install Playwright browsers
+        # --with-deps also installs OS-level libraries the browsers
+        # need to run on a bare Linux machine — without this, the
+        # same "executable doesn't exist" error we hit locally happens
+        # here too, plus missing system libraries pip alone can't fix.
+        run: playwright install --with-deps chromium
+
+      - name: Run UI tests
+        env:
+          BASE_URL: https://www.saucedemo.com
+          API_BASE_URL: https://automationexercise.com/api
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: pytest tests/test_login.py tests/test_hybrid.py -v -n auto
+
+      - name: Upload Allure results (UI)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results-ui
+          path: reports/allure-results
+
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: html-report
+          path: reports/report.html
