@@ -27,7 +27,7 @@ def test_valid_login(login_page, page, user):
     login_page.login(user["username"], user["password"])
     expect(page).to_have_url("https://www.saucedemo.com/inventory.html")
     # temporarily break something, e.g. in test_login.py:
-    #expect(page).to_have_url("https://www.saucedemo.com/wrong-url.html")
+    expect(page).to_have_url("https://www.saucedemo.com/wrong-url.html")
 
 
 @pytest.mark.regression

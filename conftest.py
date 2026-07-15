@@ -65,6 +65,24 @@ def api_client(api_base_url):
     return ApiClient(api_base_url)
 
 
+@pytest.fixture(autouse=True)
+def set_default_timeout(request):
+    """
+    Sets a consistent default timeout (10s) for every locator action
+    and expect() assertion — instead of relying on Playwright's raw
+    default, which can behave differently across machines. A slower
+    CI runner is a common source of flakiness that has nothing to do
+    with your actual test logic; a slightly more generous, EXPLICIT
+    timeout accounts for that without masking real bugs.
+
+    Same guard as before: only touches 'page' if the test actually
+    uses one, so pure API tests never trigger a browser launch.
+    """
+    if "page" in request.fixturenames:
+        page = request.getfixturevalue("page")
+        page.set_default_timeout(10000)
+
+
 # --- Screenshot-on-failure ---------------------------------------------
 #
 # We take the screenshot directly inside this hook, not in a separate
